@@ -4,8 +4,12 @@ from datetime import datetime, timezone
 from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
 
 def validate(request):
-    for key in ('RequestId', 'MediaId', 'MissionId'):
+    for key in ('RequestId', 'MediaId'):
         if UUID(str(request[key])).int == 0: raise ValueError('Empty identifier')
+    # Upload standalone (BE-REQ-005 FR-005) không gắn nhiệm vụ nên MissionId có thể vắng hoặc null;
+    # có gửi thì vẫn phải là UUID khác 0 như trước.
+    mission_id = request.get('MissionId')
+    if mission_id is not None and UUID(str(mission_id)).int == 0: raise ValueError('Empty identifier')
     if request['MediaType'].lower() not in ('image', 'video'): raise ValueError('Unsupported MediaType')
     if not isinstance(request['FileUrl'], str): raise ValueError('Missing FileUrl')
 
@@ -14,7 +18,7 @@ DEFAULT_MODEL = 'seed85_curated_yolo26m'
 def event(request, results=None, error=None, elapsed=0, metadata=None, model=None):
     return dict(EventId=str(uuid4()), CorrelationId=request['RequestId'], AnalysisId=request['RequestId'],
                 InspectionId='00000000-0000-0000-0000-000000000000', MediaId=request['MediaId'],
-                MissionId=request['MissionId'], Status='Failed' if error else 'Completed',
+                MissionId=request.get('MissionId'), Status='Failed' if error else 'Completed',
                 ModelName=model or DEFAULT_MODEL, ModelVersion='deployment-v2-postprocess', ProcessingTimeMs=round(elapsed),
                 Results=results or [], VideoMetadata=metadata, ErrorCode=error,
                 ErrorMessage='Worker could not complete job' if error else None,

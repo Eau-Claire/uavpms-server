@@ -12,6 +12,18 @@ class BridgeTests(unittest.TestCase):
     def request(self):
         return dict(RequestId=str(uuid4()),MediaId=str(uuid4()),MissionId=str(uuid4()),MediaType='Image',FileUrl='https://storage.test/image')
 
+    def test_standalone_request_without_mission_is_accepted_and_echoed(self):
+        request=self.request();request.pop('MissionId')
+        validate(request)
+        self.assertIsNone(event(request)['MissionId'])
+        validate(dict(request,MissionId=None))
+        with self.assertRaises(ValueError):validate(dict(request,MissionId='00000000-0000-0000-0000-000000000000'))
+        with self.assertRaises(ValueError):validate(dict(request,MediaId='00000000-0000-0000-0000-000000000000'))
+
+    def test_operational_request_keeps_mission_id(self):
+        request=self.request();validate(request)
+        self.assertEqual(event(request)['MissionId'],request['MissionId'])
+
     def test_event_reports_served_model(self):
         request=self.request()
         self.assertEqual(event(request)['ModelName'],'seed85_curated_yolo26m')
